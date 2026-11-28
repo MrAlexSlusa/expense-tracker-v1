@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { signUp, openProfileTab } = require("./helpers");
+const { signUp, openProfileTab, typeAmount, clearAmount, amountShown } = require("./helpers");
 
 /*
  * Correcting what is already logged, and choosing a category's icon.
@@ -11,9 +11,7 @@ const { signUp, openProfileTab } = require("./helpers");
 
 async function logExpense(page, digits) {
   await page.locator('.fab').click();
-  for (const key of String(digits).split("")) {
-    await page.locator(`.key[data-value="${key}"]`).click();
-  }
+  await typeAmount(page, digits);
   await page.locator('[data-action="save-expense"]').click();
   await expect(page.locator(".sheet")).toHaveCount(0);
 }
@@ -30,10 +28,10 @@ test("a logged expense can be corrected, and the row follows the correction", as
   await page.locator('[data-action="edit-expense"]').click();
 
   // The sheet comes back holding the amount that was saved, not an empty one.
-  await expect(page.locator(".keypad-amount")).toHaveText("$40");
+  await expect.poll(() => amountShown(page)).toBe("$40");
 
-  for (let i = 0; i < 2; i++) await page.locator('.key[data-value="⌫"]').click();
-  for (const key of ["5", "5"]) await page.locator(`.key[data-value="${key}"]`).click();
+  await clearAmount(page);
+  await typeAmount(page, "55");
 
   // Move it to a different category than the one it landed in.
   const otherPill = page.locator(".cat-pill:not(.is-selected)").first();

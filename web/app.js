@@ -247,6 +247,27 @@ function entryCurrency() {
   return state.addCurrency || currentCurrency;
 }
 
+// A phone is thumbs: the amount is a keypad, because there is no keyboard to
+// type on and the OS one would cover half the sheet. A laptop is the opposite
+// - there IS a keyboard, and a twelve-button phone keypad on a 15" screen is
+// something to click through rather than a shortcut. So the amount is always
+// the same input element; on a mouse it is typed into, on a touch screen it is
+// read-only and the keypad below drives it.
+const CAN_TYPE = window.matchMedia("(pointer: fine)").matches;
+
+// What the amount field is allowed to hold while it is being typed: digits, at
+// most one separator, at most two decimals. A comma is accepted and turned into
+// a dot, because on a Romanian (or any European) keyboard that is the key under
+// the finger that means "decimals".
+function sanitizeAmount(raw) {
+  let text = String(raw == null ? "" : raw).replace(/,/g, ".").replace(/[^0-9.]/g, "");
+  const dot = text.indexOf(".");
+  if (dot !== -1) text = text.slice(0, dot + 1) + text.slice(dot + 1).replace(/\./g, "");
+  const [whole, decimals] = text.split(".");
+  if (decimals === undefined) return whole;
+  return `${whole}.${decimals.slice(0, 2)}`;
+}
+
 function fmtK(n) {
   return (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
 }
@@ -1032,16 +1053,24 @@ function transactionListHtml() {
 
 function activityView() {
   const total = rangeTotal();
+  // col-main / col-side carry no layout of their own on a phone (they are
+  // display:contents there, so the markup lays out exactly as it always has).
+  // On a wide screen they become the two columns: what the month came to on
+  // the left, what it went on down the right.
   return `
-    <div class="view">
-      <div class="hero">
-        <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, currentRange()))} ⌄</button>
-        <div class="hero-amount" data-count="${total}" data-count-key="hero">${esc(fmt(total))}</div>
-        ${deltaHtml()}
+    <div class="view view-split view-activity">
+      <div class="col-main">
+        <div class="hero">
+          <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, currentRange()))} ⌄</button>
+          <div class="hero-amount" data-count="${total}" data-count-key="hero">${esc(fmt(total))}</div>
+          ${deltaHtml()}
+        </div>
+        ${chartBlock(spendSeries(), { roundScale: false })}
+        ${pillsHtml({ search: true, categories: true })}
       </div>
-      ${chartBlock(spendSeries(), { roundScale: false })}
-      ${pillsHtml({ search: true, categories: true })}
-      ${transactionListHtml()}
+      <div class="col-side">
+        ${transactionListHtml()}
+      </div>
     </div>`;
 }
 
@@ -1069,18 +1098,22 @@ function summaryView() {
     </button>`).join("");
 
   return `
-    <div class="view">
-      <div class="donut-wrap">
-        ${donutHtml(null)}
-        <div class="donut-center">
-          <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, currentRange()))} ⌄</button>
-          <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
-          ${deltaHtml("delta-sm")}
+    <div class="view view-split view-summary">
+      <div class="col-main">
+        <div class="donut-wrap">
+          ${donutHtml(null)}
+          <div class="donut-center">
+            <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, currentRange()))} ⌄</button>
+            <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
+            ${deltaHtml("delta-sm")}
+          </div>
         </div>
+        ${pillsHtml({ categories: true, tight: true })}
       </div>
-      ${pillsHtml({ categories: true, tight: true })}
-      <div class="list-region" style="padding-top:14px">
-        ${cats.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noExpensesInPeriod"))}</p>`}
+      <div class="col-side">
+        <div class="list-region" style="padding-top:14px">
+          ${cats.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noExpensesInPeriod"))}</p>`}
+        </div>
       </div>
     </div>`;
 }
@@ -1100,19 +1133,23 @@ function detailView() {
     </button>`).join("");
 
   return `
-    <div class="view">
-      <button class="back-pill" data-action="clear-category">← ${esc(t("back"))}</button>
-      <div class="donut-wrap donut-wrap-detail">
-        ${donutHtml(category.id)}
-        <div class="donut-center">
-          <div style="color:var(--text-muted);font-size:15px">${esc(category.name)}</div>
-          <div class="hero-amount-sm" data-count="${category.total}" data-count-key="hero-sm">${esc(fmt(category.total))}</div>
-          ${category.target ? `<div class="hero-caption">${esc(t("ofTarget", { target: fmt(category.target) }))}</div>` : ""}
+    <div class="view view-split view-detail">
+      <div class="col-main">
+        <button class="back-pill" data-action="clear-category">← ${esc(t("back"))}</button>
+        <div class="donut-wrap donut-wrap-detail">
+          ${donutHtml(category.id)}
+          <div class="donut-center">
+            <div style="color:var(--text-muted);font-size:15px">${esc(category.name)}</div>
+            <div class="hero-amount-sm" data-count="${category.total}" data-count-key="hero-sm">${esc(fmt(category.total))}</div>
+            ${category.target ? `<div class="hero-caption">${esc(t("ofTarget", { target: fmt(category.target) }))}</div>` : ""}
+          </div>
         </div>
+        ${pillsHtml({ activeCategory: category.name, period: true })}
       </div>
-      ${pillsHtml({ activeCategory: category.name, period: true })}
-      <div class="list-region" style="padding-top:14px">
-        ${expenses.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noExpensesInPeriod"))}</p>`}
+      <div class="col-side">
+        <div class="list-region" style="padding-top:14px">
+          ${expenses.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noExpensesInPeriod"))}</p>`}
+        </div>
       </div>
     </div>`;
 }
@@ -1143,14 +1180,17 @@ function budgetView() {
   }).join("");
 
   return `
-    <div class="view budget-view">
-      <div class="budget-hero">
-        <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, range))} ⌄</button>
-        <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
-        <div class="hero-caption">${esc(t("plannedAndDay", { planned: fmt(planned), day: elapsed, days: span }))}</div>
+    <div class="view budget-view view-budget">
+      <div class="col-main">
+        <div class="budget-hero">
+          <button class="hero-period-btn" data-action="open-period">${esc(rangeLabel(state.period, range))} ⌄</button>
+          <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
+          <div class="hero-caption">${esc(t("plannedAndDay", { planned: fmt(planned), day: elapsed, days: span }))}</div>
+        </div>
       </div>
-
-      ${cats.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noCategoriesYet"))}</p>`}
+      <div class="col-side">
+        ${cats.length ? `<div class="card">${rows}</div>` : `<p class="empty-note">${esc(t("noCategoriesYet"))}</p>`}
+      </div>
     </div>`;
 }
 
@@ -1291,22 +1331,26 @@ function analyticsView() {
   const biggest = expenses.reduce((max, e) => (!max || e.amount > max.amount ? e : max), null);
 
   return `
-    <div class="view">
-      <div class="hero">
-        <div style="color:var(--text-muted);font-size:15px">${esc(t("spentIn", { period: label.toLowerCase() }))}</div>
-        <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
+    <div class="view view-split view-analytics">
+      <div class="col-main">
+        <div class="hero">
+          <div style="color:var(--text-muted);font-size:15px">${esc(t("spentIn", { period: label.toLowerCase() }))}</div>
+          <div class="hero-amount-sm" data-count="${total}" data-count-key="hero-sm">${esc(fmt(total))}</div>
+        </div>
+        <div class="pill-row">
+          <button class="pill" data-action="open-period">${esc(label)}</button>
+        </div>
+        ${chartBlock(series, { months: series.byMonth, roundScale: true, k: true })}
       </div>
-      <div class="pill-row">
-        <button class="pill" data-action="open-period">${esc(label)}</button>
+      <div class="col-side">
+        <div class="stat-grid">
+          ${statCell(t("perDay"), fmt(perDayAverage(expenses, range)))}
+          ${statCell(t("busiestDay"), busiest ? fmt(busiest.value) : fmt(0), busiest ? dayLabel(busiest.date) : "")}
+          ${statCell(t("biggestExpense"), biggest ? fmt(biggest.amount) : fmt(0), biggest ? (biggest.category_name || t("uncategorized")) : "")}
+        </div>
+        ${moversHtml(categoryMovers(expenses))}
+        <button class="link-row" data-action="set-view" data-value="activity">${esc(t("seeAllTransactions"))} →</button>
       </div>
-      ${chartBlock(series, { months: series.byMonth, roundScale: true, k: true })}
-      <div class="stat-grid">
-        ${statCell(t("perDay"), fmt(perDayAverage(expenses, range)))}
-        ${statCell(t("busiestDay"), busiest ? fmt(busiest.value) : fmt(0), busiest ? dayLabel(busiest.date) : "")}
-        ${statCell(t("biggestExpense"), biggest ? fmt(biggest.amount) : fmt(0), biggest ? (biggest.category_name || t("uncategorized")) : "")}
-      </div>
-      ${moversHtml(categoryMovers(expenses))}
-      <button class="link-row" data-action="set-view" data-value="activity">${esc(t("seeAllTransactions"))} →</button>
     </div>`;
 }
 
@@ -1353,23 +1397,26 @@ function profileView() {
     </button>`).join("");
 
   return `
-    <div class="view profile-view">
-      <button class="identity" data-action="open-profile">
-        <span class="identity-avatar">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="" />` : esc(name.charAt(0).toUpperCase())}</span>
-        <span class="identity-lines">
-          <span class="identity-name">${esc(name)}</span>
-          <span class="identity-email">${esc(me.email || "")}</span>
-          ${sinceLabel ? `<span class="identity-since">${esc(t("memberSince", { date: sinceLabel }))}</span>` : ""}
-        </span>
-      </button>
+    <div class="view view-split profile-view view-profile">
+      <div class="col-main">
+        <button class="identity" data-action="open-profile">
+          <span class="identity-avatar">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="" />` : esc(name.charAt(0).toUpperCase())}</span>
+          <span class="identity-lines">
+            <span class="identity-name">${esc(name)}</span>
+            <span class="identity-email">${esc(me.email || "")}</span>
+            ${sinceLabel ? `<span class="identity-since">${esc(t("memberSince", { date: sinceLabel }))}</span>` : ""}
+          </span>
+        </button>
 
-      <div class="stats-grid">${statCells}</div>
+        <div class="stats-grid">${statCells}</div>
+      </div>
+      <div class="col-side">
+        <span class="caption section-caption">${esc(t("settings"))}</span>
+        <div class="card" style="margin-bottom:20px">${settingsRows}</div>
 
-      <span class="caption section-caption">${esc(t("settings"))}</span>
-      <div class="card" style="margin-bottom:20px">${settingsRows}</div>
-
-      <button class="danger-btn" data-action="logout">${esc(t("logout"))}</button>
-      <button class="danger-btn danger-btn-quiet" data-action="open-delete-account">${esc(t("deleteAccount"))}</button>
+        <button class="danger-btn" data-action="logout">${esc(t("logout"))}</button>
+        <button class="danger-btn danger-btn-quiet" data-action="open-delete-account">${esc(t("deleteAccount"))}</button>
+      </div>
     </div>`;
 }
 
@@ -1642,14 +1689,36 @@ function convertedPreview() {
   return `≈ ${fmt(convertWithRates(typed, active, currentCurrency))}`;
 }
 
+// The amount, as one line: the currency symbol on whichever side that currency
+// wears it, and the figure itself in an input. The input is the same element on
+// every device - what changes is whether it can be typed into (see CAN_TYPE) or
+// is driven by the keypad underneath.
+function amountFieldHtml() {
+  const active = entryCurrency();
+  const symbol = RATE_SYMBOLS[active] || currencySymbol(active);
+  const suffix = SUFFIX_CURRENCIES.has(active);
+  // size, so the field is exactly as wide as what is in it and the number stays
+  // centred under the symbol instead of floating in a fixed-width box.
+  const input = `<input id="amount-input" class="amount-input" type="text" inputmode="decimal"
+      autocomplete="off" autocorrect="off" spellcheck="false" placeholder="0"
+      aria-label="${esc(t("amount"))}" value="${esc(state.amount)}"
+      size="${Math.max(1, state.amount.length)}"${CAN_TYPE ? "" : ' readonly tabindex="-1"'} />`;
+  const sym = `<span class="amount-sym">${esc(symbol)}</span>`;
+  return `<div class="keypad-amount ${state.amount ? "" : "is-empty"} ${suffix ? "is-suffix" : ""}">
+      ${suffix ? input + sym : sym + input}
+    </div>`;
+}
+
 // Typing a digit changes exactly two pieces of text. Rebuilding the whole sheet
 // for that restarts its slide-up animation on every keystroke, which is the
 // twitch; patch the two nodes instead and leave the sheet alone.
 function patchAddSheet() {
-  const display = document.querySelector(".keypad-amount");
-  if (!display) return false;
-  display.textContent = withCurrencyIn(state.amount || "0", entryCurrency());
-  display.classList.toggle("is-empty", !state.amount);
+  const field = document.querySelector(".keypad-amount");
+  const input = field && field.querySelector(".amount-input");
+  if (!input) return false;
+  if (input.value !== state.amount) input.value = state.amount;
+  input.size = Math.max(1, state.amount.length);
+  field.classList.toggle("is-empty", !state.amount);
   const conv = document.querySelector(".keypad-converted");
   if (conv) conv.textContent = convertedPreview();
   return true;
@@ -1663,8 +1732,12 @@ function addSheet() {
       style="--cat:${esc(c.color)};--tint:${esc(tintOf(c.color))}">${esc(c.emoji)} ${esc(c.name)}</button>`;
   }).join("");
 
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
-    .map((k) => `<button class="key" data-action="key" data-value="${esc(k)}">${esc(k)}</button>`).join("");
+  // The keypad exists for thumbs. On a laptop it is twelve things to click
+  // instead of a number to type, so it isn't drawn at all there.
+  const keypad = CAN_TYPE ? "" : `<div class="keypad">${
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "⌫"]
+      .map((k) => `<button class="key" data-action="key" data-value="${esc(k)}">${esc(k)}</button>`).join("")
+  }</div>`;
 
   // Your own currency always sits first and is always present, even
   // if it isn't one of the four - picking it is how you get back to no
@@ -1698,24 +1771,31 @@ function addSheet() {
     .map(([value, label]) => `
       <button class="date-chip ${chosen === value ? "is-selected" : ""}"
         data-action="set-add-date" data-value="${esc(value)}">${esc(label)}</button>`).join("");
+  // The field itself stays a native date input - it is the one control every
+  // platform already knows how to drive, with a keyboard as well as a calendar.
+  // What it gets here is the shape of the chips beside it, so the three read as
+  // one row of choices rather than a form control bolted onto two buttons.
+  const custom = chosen !== today && chosen !== yesterday;
   const dateRow = `
     <div class="date-row">
-      <span>${esc(t("date"))}</span>
+      <span class="date-row-label">${esc(t("date"))}</span>
       <div class="date-chip-row">
         ${dateChips}
-        <input id="add-date" type="date" value="${esc(chosen)}" />
+        <input id="add-date" class="date-field ${custom ? "is-selected" : ""}" type="date"
+          aria-label="${esc(t("date"))}" value="${esc(chosen)}" />
       </div>
     </div>`;
 
   return sheetShell(`
     <div class="sheet-title">${esc(editing ? t("editExpense") : t("newExpense"))}</div>
-    <div class="keypad-amount ${state.amount ? "" : "is-empty"}">${esc(withCurrencyIn(state.amount || "0", active))}</div>
+    ${amountFieldHtml()}
     ${converted}
     <div class="cur-chip-row">${currencyChips}</div>
+    ${CAN_TYPE ? `<span class="field-label">${esc(t("category"))}</span>` : ""}
     <div class="cat-pill-row">${pills || `<span class="note">${esc(t("noCategoriesYet"))}</span>`}</div>
     ${dateRow}
-    <div class="keypad">${keys}</div>
-    <div class="sheet-btn-row" style="margin-top:0">
+    ${keypad}
+    <div class="sheet-btn-row">
       <button class="btn-secondary" data-action="close-sheet">${esc(t("cancel"))}</button>
       <button class="btn-primary" data-action="save-expense">${esc(editing ? t("save") : t("done"))}</button>
     </div>
@@ -2146,6 +2226,19 @@ function render() {
     document.getElementById("search-input")?.focus();
   }
   renderedSearchOpen = state.searchOpen;
+
+  // Opening the amount sheet with a keyboard in front of you should mean you
+  // can simply start typing the number, the way any other form on a laptop
+  // behaves. Only on the pass that opens it: re-focusing on every render would
+  // snatch the caret back out of the date field mid-edit.
+  if (CAN_TYPE && state.sheet === "add" && !staying) {
+    const amountInput = document.getElementById("amount-input");
+    if (amountInput) {
+      amountInput.focus();
+      const end = amountInput.value.length;
+      try { amountInput.setSelectionRange(end, end); } catch {}
+    }
+  }
 }
 
 // Typing in the search field changes which rows match and nothing else, so it
@@ -2851,6 +2944,31 @@ document.addEventListener("click", async (event) => {
   }
 });
 
+// The two keys a laptop expects. Escape backs out of whatever is open; Enter
+// saves the expense being typed, so logging one never needs the mouse at all.
+// Both stay out of the way of a field's own editing: a modifier, or a shift,
+// means the key belongs to whatever has focus.
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+
+  if (event.key === "Escape") {
+    if (state.sheet) {
+      Object.assign(state, { sheet: null, error: "", editTxId: null });
+      render();
+    } else if (state.searchOpen) {
+      state.searchOpen = false;
+      state.q = "";
+      render();
+    }
+    return;
+  }
+
+  if (event.key === "Enter" && !event.shiftKey && state.sheet === "add") {
+    event.preventDefault();
+    document.querySelector('.sheet [data-action="save-expense"]')?.click();
+  }
+});
+
 const busyButtons = new WeakSet();
 
 // The static forms (login, password reset) are not re-rendered from state, so
@@ -2868,6 +2986,24 @@ async function withBusy(button, work) {
 }
 
 document.addEventListener("input", (event) => {
+  // The typed amount. Like every other field in here it patches rather than
+  // re-renders: a render would rebuild the input under the caret.
+  if (event.target.id === "amount-input") {
+    const field = event.target;
+    const clean = sanitizeAmount(field.value);
+    if (clean !== field.value) {
+      const caret = Math.max(0, (field.selectionStart || 0) - (field.value.length - clean.length));
+      field.value = clean;
+      try { field.setSelectionRange(caret, caret); } catch {}
+    }
+    state.amount = clean;
+    field.size = Math.max(1, clean.length);
+    field.parentElement.classList.toggle("is-empty", !clean);
+    const conv = document.querySelector(".keypad-converted");
+    if (conv) conv.textContent = convertedPreview();
+    return;
+  }
+
   if (event.target.id === "search-input") {
     state.q = event.target.value;
     if (!patchTransactionList()) render();
@@ -2914,6 +3050,14 @@ document.addEventListener("input", (event) => {
 });
 
 document.addEventListener("change", (event) => {
+  // Picking a day in the calendar lights the matching chip (or none of them,
+  // when it is some other day) instead of leaving the row contradicting itself.
+  if (event.target.id === "add-date") {
+    state.addDate = event.target.value || isoDate(new Date());
+    render();
+    return;
+  }
+
   if (event.target.id !== "conv-from" && event.target.id !== "conv-to") return;
   state.convFrom = document.getElementById("conv-from").value;
   state.convTo = document.getElementById("conv-to").value;

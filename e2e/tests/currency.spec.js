@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { signUp } = require("./helpers");
+const { signUp, typeAmount, amountShown, openProfileTab } = require("./helpers");
 
 /*
  * Logging an expense in a currency that isn't the user's, and the page that
@@ -18,18 +18,12 @@ const { signUp } = require("./helpers");
 const RON_DEFAULT = "RON";
 
 async function setCurrency(page, code) {
-  await page.locator('[data-action="go-profile"]').first().click();
+  await openProfileTab(page);
   await page.locator('[data-action="open-currency"]').click();
   await page.locator(`[data-action="set-currency"][data-value="${code}"]`).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
   // The picker lives on Profile; go back to the list the expense will land in.
-  await page.locator('.tabbar [data-action="set-view"][data-value="activity"]').click();
-}
-
-async function typeAmount(page, digits) {
-  for (const key of String(digits).split("")) {
-    await page.locator(`.key[data-value="${key}"]`).click();
-  }
+  await page.locator('.tab[data-value="activity"]').click();
 }
 
 test("the keypad offers the user's currency plus the ones BNR quotes", async ({ page }) => {
@@ -57,7 +51,7 @@ test("picking a currency previews the converted amount before saving", async ({ 
   await expect(page.locator(".keypad-converted")).toHaveText("");
 
   await page.locator('.cur-chip[data-value="EUR"]').click();
-  await expect(page.locator(".keypad-amount")).toHaveText("€100");
+  await expect.poll(() => amountShown(page)).toBe("€100");
 
   const preview = page.locator(".keypad-converted");
   await expect(preview).toBeVisible();
@@ -118,7 +112,7 @@ test("the transaction sheet explains the conversion it made", async ({ page }) =
 
 test("the rates page lists all five currencies and names each source", async ({ page }) => {
   await signUp(page);
-  await page.locator('[data-action="go-profile"]').first().click();
+  await openProfileTab(page);
   await page.locator('[data-action="open-rates"]').click();
 
   const rows = page.locator(".rate-row");
@@ -135,7 +129,7 @@ test("the rates page lists all five currencies and names each source", async ({ 
 
 test("the converter on the rates page follows what you type", async ({ page }) => {
   await signUp(page);
-  await page.locator('[data-action="go-profile"]').first().click();
+  await openProfileTab(page);
   await page.locator('[data-action="open-rates"]').click();
 
   await page.locator("#conv-amount").fill("250");
