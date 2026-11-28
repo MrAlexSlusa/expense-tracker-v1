@@ -237,6 +237,14 @@ textarea {
   display: none !important;
 }
 
+/* Keyboard focus has to be visible, or moving through the app with Tab is
+   guesswork. :focus-visible only lights up for the keyboard, so a mouse click
+   still leaves no ring behind it. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---------------------------------------------------------------- shell */
 
 .screen {
@@ -303,6 +311,15 @@ textarea {
   /* Momentum scrolling, and no rubber-banding of the page behind it. */
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+
+/* Every view is written as two columns. On a phone they are not columns at
+   all: display:contents dissolves the wrappers, so the children lay out in one
+   stream exactly as they did before the wrappers existed. The desktop block at
+   the end of this file is the only place they become real boxes. */
+.col-main,
+.col-side {
+  display: contents;
 }
 
 /* Only a screen you have just arrived on animates in. Every other render
@@ -1069,6 +1086,13 @@ textarea {
 .fab:hover { transform: scale(1.06); }
 .fab:active { transform: scale(0.96); }
 
+/* The rail's wordmark and the button's label belong to the desktop shape of
+   the dock; on a phone the button is the + on its own. */
+.dock-brand,
+.fab-label {
+  display: none;
+}
+
 .tabbar {
   position: absolute;
   left: 12px;
@@ -1266,8 +1290,16 @@ textarea {
 
 /* ------------------------------------------------------- add-expense sheet */
 
+/* The amount is a row of two things - the currency symbol, and the figure in
+   an input that is exactly as wide as what is in it. Sizing the field to its
+   own contents is what keeps the pair centred together: a full-width field
+   would leave the symbol stranded at the far left of the sheet. */
 .keypad-amount {
-  text-align: center;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 0;
   /* Even-width digits: with proportional ones, a centred number shuffles the
      digits already typed sideways every time another one lands. */
   font-variant-numeric: tabular-nums;
@@ -1278,12 +1310,53 @@ textarea {
   color: var(--text);
 }
 
+.amount-sym {
+  flex: none;
+}
+
+.amount-input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  text-align: center;
+  min-width: 1ch;
+  max-width: 100%;
+  /* Where it is supported this sizes the field to its value on its own;
+     everywhere else the size attribute app.js keeps in step does the job. */
+  field-sizing: content;
+}
+
+.amount-input::placeholder {
+  color: inherit;
+  opacity: 1;
+}
+
+/* On a touch screen the keypad is what types: the field shows the result and
+   must not take a caret, a selection or a tap of its own - a tap there would
+   raise the OS keyboard over the keypad underneath it. */
+.amount-input[readonly] {
+  pointer-events: none;
+  caret-color: transparent;
+  user-select: none;
+}
+
 .keypad-amount.is-empty {
   color: #4a5268;
 }
 
 :root[data-theme="light"] .keypad-amount.is-empty {
   color: #a8adbd;
+}
+
+/* The keypad already carries the gap to the buttons under it. */
+.keypad + .sheet-btn-row {
+  margin-top: 0;
 }
 
 .cat-pill-row {
@@ -2597,6 +2670,441 @@ label {
   color: var(--text);
 }
 
-.date-row .date-chip-row input[type="date"] {
+/* The picker is the third choice in that row, so it is shaped like the two
+   chips beside it rather than left looking like a form control that wandered
+   in. It stays a native date input on purpose: it is the one control every
+   platform already knows how to drive - a calendar for the mouse, and digits
+   you can simply type for the keyboard. */
+.date-row .date-field {
   flex: none;
+  height: 40px;
+  padding: 0 8px 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--white-10);
+  background: var(--white-05);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.date-row .date-field:hover {
+  background: var(--white-10);
+  color: var(--text-soft);
+}
+
+/* Lit exactly as a chip is, for the days the two chips don't cover. */
+.date-row .date-field.is-selected {
+  background: var(--white-14);
+  border-color: var(--white-14);
+  color: var(--text);
+}
+
+/* The calendar is the point of the control, so it gets a target you can
+   actually hit, and the theme's tint - the browser draws it near-black, which
+   on the dark theme is a hole rather than an icon. */
+.date-row .date-field::-webkit-calendar-picker-indicator {
+  width: 17px;
+  height: 17px;
+  padding: 3px;
+  margin-left: 4px;
+  cursor: pointer;
+  opacity: 0.7;
+  filter: invert(1);
+}
+
+.date-row .date-field::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+:root[data-theme="light"] .date-row .date-field::-webkit-calendar-picker-indicator {
+  filter: none;
+  opacity: 0.55;
+}
+
+/* Chrome highlights the day/month/year segment under the caret with a solid
+   blue block that fights everything around it; a wash of the same accent says
+   the same thing without shouting. */
+.date-row .date-field::-webkit-datetime-edit-day-field:focus,
+.date-row .date-field::-webkit-datetime-edit-month-field:focus,
+.date-row .date-field::-webkit-datetime-edit-year-field:focus {
+  background: rgba(67, 83, 255, 0.28);
+  color: var(--text);
+  border-radius: 4px;
+  outline: none;
+}
+
+
+/* ======================================================================
+   A laptop is not a large phone
+   ----------------------------------------------------------------------
+   Everything above this line is the phone the app was designed as: one
+   440px column, a floating +, a bar of tabs along the bottom and sheets
+   that slide up from it. On a laptop that column leaves two thirds of the
+   screen empty, the tab bar sits a mouse-journey away from everything,
+   and a bottom sheet is a phone gesture with nothing behind it.
+
+   So from here down the same markup is re-laid-out, not rewritten: the
+   dock becomes a rail down the left, the view becomes two columns, and
+   the sheets become dialogs in the middle of the screen. Nothing here
+   changes what anything means - only where it sits and how it is reached.
+   ====================================================================== */
+
+@media (min-width: 900px) {
+  :root {
+    --sidebar: 248px;
+    --page: 1240px;
+  }
+
+  /* The glow was drawn to sit behind a phone-width column. Stretched over a
+     monitor it is a smear across the top of the screen, so the desktop keeps
+     the same navy with one quiet light source and nothing else. */
+  body {
+    background-image: radial-gradient(760px 420px at 20% -8%, rgba(67, 83, 255, 0.13), transparent 70%);
+  }
+
+  /* --- the shell ------------------------------------------------------ */
+
+  #app-screen.screen {
+    justify-content: flex-start;
+    padding-left: var(--sidebar);
+    padding-right: 0;
+  }
+
+  /* The window scrolls, rather than a box inside it: a wheel anywhere on the
+     page then does the obvious thing, which an inner scroller only does while
+     the pointer happens to be over it. */
+  .app-column {
+    max-width: none;
+    overflow: visible;
+  }
+
+  .scroll-region {
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  /* Profile has a row of its own in the rail; the button in the corner was
+     the phone's only way of reaching it. */
+  .app-header {
+    display: none;
+  }
+
+  /* --- the dock becomes a rail ---------------------------------------- */
+
+  .dock {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: var(--sidebar);
+    display: block;
+    padding: 0;
+    pointer-events: auto;
+    background: var(--surface-alt);
+    border-right: 1px solid var(--divider);
+    overflow-y: auto;
+  }
+
+  .dock-inner {
+    max-width: none;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 26px 14px calc(22px + var(--safe-bottom));
+  }
+
+  .dock-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 0 8px;
+    margin-bottom: 14px;
+  }
+
+  .dock-mark {
+    width: 30px;
+    height: 30px;
+    flex: none;
+    border-radius: 10px;
+    background: linear-gradient(160deg, #4353ff, #7b3cff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dock-mark i {
+    width: 10px;
+    height: 10px;
+    border: 1.8px solid #fff;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    display: block;
+  }
+
+  .dock-brand-name {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* The + stops floating and becomes what it always was: the one button that
+     starts the only thing this app is for. It says so, in words. */
+  .fab {
+    position: static;
+    width: 100%;
+    height: 44px;
+    border-radius: 13px;
+    gap: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: none;
+    margin-bottom: 8px;
+  }
+
+  .fab:hover {
+    background: var(--accent-hover);
+    transform: none;
+  }
+
+  .fab:active {
+    transform: none;
+  }
+
+  .fab-plus {
+    font-size: 19px;
+    font-weight: 400;
+    line-height: 1;
+  }
+
+  .fab-label {
+    display: inline;
+  }
+
+  /* The floating pill of five icons becomes a plain list. No blur, no border,
+     no raised surface: it is already sitting on one. */
+  .tabbar {
+    position: static;
+    height: auto;
+    padding: 0;
+    gap: 2px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+  }
+
+  .tab {
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 11px;
+  }
+
+  .tab:hover {
+    background: var(--white-05);
+    color: var(--text-soft);
+  }
+
+  .tab.is-active {
+    background: var(--white-08);
+    color: var(--text);
+  }
+
+  .tab span {
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+
+  /* --- the page ------------------------------------------------------- */
+
+  /* The gutter was the phone's margin to the edge of the screen. Here the
+     page's own padding is that margin, so the views inside it start flush
+     with each other instead of being indented twice. */
+  .view {
+    --gutter: 0px;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 38px 40px 80px;
+  }
+
+  .view-split {
+    max-width: var(--page);
+  }
+
+  /* Budget stays one column (see budgetView) - it is simply allowed to be
+     wider than a phone's. */
+  .view-budget {
+    max-width: 840px;
+  }
+
+  .donut-wrap {
+    justify-content: center;
+  }
+
+  /* --- sheets become dialogs ------------------------------------------ */
+
+  /* A sheet slides up from the bottom edge because on a phone that is where
+     your thumb is. On a laptop nothing is at the bottom edge, so it meets you
+     in the middle instead - and the drag handle, which nothing can drag with a
+     mouse, goes away with it. */
+  .sheet-scrim {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    max-width: 440px;
+    max-height: calc(100dvh - 48px);
+    border-radius: 22px;
+    border: 1px solid var(--white-08);
+    padding: 22px 24px 24px;
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    animation: dialogIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .sheet-scrim.is-add .sheet {
+    max-width: 520px;
+  }
+
+  .sheet-scrim.is-leaving .sheet {
+    animation: dialogOut 0.18s ease both;
+  }
+
+  .grab {
+    display: none;
+  }
+
+  /* Three months of history make three bars; left to share the width between
+     them they come out as slabs. A cap keeps them bars. */
+  .chart-months .chart-bars {
+    justify-content: center;
+  }
+
+  .chart-months .chart-bar {
+    max-width: 54px;
+  }
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dialogOut {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+/* --- the amount sheet, wherever there is a mouse --------------------- */
+
+/* The keypad is gone on a fine pointer (CAN_TYPE in app.js), which changes
+   what the sheet has to be: there is room for every category at once, and the
+   two questions under the amount can carry a heading each, so it reads as a
+   short form rather than three unrelated rows of chips. */
+@media (pointer: fine) {
+  /* A row you have to swipe sideways is the thing that made picking a
+     category a chore with a mouse. So it wraps, and all of them are there. */
+  .cat-pill-row {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: 7px;
+    padding: 4px 0 2px;
+  }
+
+  .field-label,
+  .date-row-label {
+    display: block;
+    margin: 18px 0 9px;
+    font-size: 12.5px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  /* Label over the chips rather than beside them: the same shape as the
+     categories above it, instead of a row stretched wide enough to push the
+     picker against the far edge. */
+  .date-row {
+    display: block;
+    margin: 0 0 4px;
+  }
+
+  .date-chip-row {
+    justify-content: flex-start;
+  }
+}
+
+/* --- two columns, once there is room for two ------------------------- */
+
+@media (min-width: 1100px) {
+  /* Capped rather than fluid: a transaction row stretched the full width of a
+     monitor is an icon, a word, and a foot of nothing before the amount. */
+  .view-split {
+    display: grid;
+    grid-template-columns: minmax(300px, 390px) minmax(0, 620px);
+    column-gap: 52px;
+    justify-content: center;
+    align-items: start;
+  }
+
+  .view-split > .col-main,
+  .view-split > .col-side {
+    display: block;
+    min-width: 0;
+  }
+
+  /* Centred text is for a column in the middle of a phone. In the left of two
+     columns it reads as drifting, so the headline figures sit against the
+     same edge everything under them does. */
+  .view-split > .col-main .hero,
+  .view-split > .col-main .budget-hero {
+    text-align: left;
+    padding-top: 0;
+  }
+
+  .view-split > .col-main .hero-period-btn {
+    padding-left: 0;
+  }
+
+  .view-activity > .col-main .hero-amount {
+    font-size: 54px;
+  }
+
+  /* The list starts the right-hand column, so it needs no gap above its first
+     day - the one on the phone separates it from the pills above it. */
+  .view-split > .col-side .day-header.is-first {
+    margin-top: 2px;
+  }
+
+  /* The filters sit under the chart in the left column now, so they need the
+     gap a row of chips has from whatever is above it. */
+  .view-split > .col-main .pill-row {
+    padding: 20px 0 0;
+  }
+
+  .view-split > .col-main .pill-row-tight {
+    padding-top: 8px;
+  }
+}
+
+/* The figure you are looking at stays on screen while the list beside it
+   scrolls - but only where the window is tall enough that a pinned column
+   cannot be taller than the screen holding it. */
+@media (min-width: 1100px) and (min-height: 800px) {
+  .view-split > .col-main {
+    position: sticky;
+    top: 38px;
+  }
 }

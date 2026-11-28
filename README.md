@@ -41,8 +41,25 @@ with anything else.
 | **Analytics** | Spend over time as bars, with that range's transactions below it. Unlike the other tabs it starts with **no** period filter — all time, from the earliest expense to now — and keeps its own period selection, so narrowing Analytics doesn't move Activity or Budget with it. |
 | **Profile** | Your identity, four stat cells from `/api/me/stats`, settings, and log out. |
 
-The floating **+** opens a keypad sheet that logs an expense; tapping a
+The floating **+** opens a sheet that logs an expense; tapping a
 transaction opens a sheet with its date and category, and a delete.
+
+**Two shapes, one markup.** The layout above is the phone. On a wide screen
+the same DOM is re-laid-out by CSS alone: the bottom dock becomes a rail down
+the left (wordmark, a labelled **New payment** button, the five tabs as a
+list), each view splits into two columns — the headline figure, its chart and
+the filters on the left, the list beside them — and the bottom sheets become
+dialogs in the middle of the screen. Every view function emits
+`.col-main` / `.col-side` wrappers that are `display: contents` below 1100px,
+so on a phone they lay out exactly as if they weren't there.
+
+The one thing that isn't only CSS is the amount. The keypad exists because a
+phone has no keyboard; a laptop does, so there the sheet draws a real input
+that takes focus as it opens and no keypad at all (`CAN_TYPE` in `app.js`,
+read once from `(pointer: fine)`). A comma is accepted as the decimal point,
+**Enter** saves and **Escape** backs out. On a touch screen the same input is
+`readonly` and the keypad types into it, which is also why it can't raise the
+OS keyboard over the keys.
 
 **Periods.** The period sheet offers Daily / Weekly / Monthly / Yearly /
 Last 12 months, plus **All time** on Analytics, which is where that tab

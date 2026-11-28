@@ -66,6 +66,26 @@
 
 
 <div id="app-screen" class="screen hidden">
+  <!--
+    One element, two shapes. On a phone this is the floating + and the pill of
+    tabs at the bottom of the screen. On a laptop the same markup becomes the
+    column down the left: the name, a wide "New payment" button and the tabs as
+    a list. The brand and the button's label only exist in the second shape.
+  -->
+  <div class="dock">
+    <div class="dock-inner">
+      <div class="dock-brand">
+        <span class="dock-mark"><i></i></span>
+        <span class="dock-brand-name" data-i18n="appName">Expense Tracker</span>
+      </div>
+      <button class="fab" data-action="open-add" aria-label="Add expense">
+        <span class="fab-plus">+</span>
+        <span class="fab-label" data-i18n="newExpense">New payment</span>
+      </button>
+      <nav id="tabbar" class="tabbar"></nav>
+    </div>
+  </div>
+
   <div class="app-column">
     <header class="app-header">
       <button class="diamond-btn" data-action="go-profile" aria-label="Profile"><span></span></button>
@@ -75,12 +95,6 @@
     <div id="view-root" class="scroll-region"></div>
   </div>
 
-  <div class="dock">
-    <div class="dock-inner">
-      <button class="fab" data-action="open-add" aria-label="Add expense">+</button>
-      <nav id="tabbar" class="tabbar"></nav>
-    </div>
-  </div>
 </div>
 
 <!-- Every bottom sheet renders into here, one at a time. -->

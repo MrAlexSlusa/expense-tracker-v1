@@ -30,11 +30,62 @@ async function signUp(page, email = freshEmail()) {
   return { email, password: PASSWORD };
 }
 
+/*
+ * The amount field. The sheet draws the same input everywhere, but what drives
+ * it depends on the pointer (CAN_TYPE in app.js): a mouse types into it and
+ * gets no keypad, a touch screen taps the keys and the field is read-only.
+ * These three cover both, so a test can say "40" and mean it either way.
+ */
+
+async function typeAmount(page, digits) {
+  if (await page.locator(".keypad").count()) {
+    for (const key of String(digits).split("")) {
+      await page.locator(`.key[data-value="${key}"]`).click();
+    }
+    return;
+  }
+  await page.locator("#amount-input").click();
+  await page.keyboard.type(String(digits));
+}
+
+async function clearAmount(page) {
+  const field = page.locator("#amount-input");
+  if (await page.locator(".keypad").count()) {
+    const held = await field.inputValue();
+    for (let i = 0; i < held.length; i++) {
+      await page.locator('.key[data-value="\u232b"]').click();
+    }
+    return;
+  }
+  await field.fill("");
+}
+
+/** What the sheet is showing, symbol and all - "$40", "100 lei". */
+async function amountShown(page) {
+  const field = page.locator(".keypad-amount");
+  const symbol = (await field.locator(".amount-sym").innerText()).trim();
+  const value = await field.locator(".amount-input").inputValue();
+  const classes = (await field.getAttribute("class")) || "";
+  return classes.includes("is-suffix") ? `${value} ${symbol}` : `${symbol}${value}`;
+}
+
 /** Reads a value from the page's own storage. */
 function storage(page, area, key) {
   return page.evaluate(([a, k]) => window[a].getItem(k), [area, key]);
 }
 
-const openProfileTab = (page) => page.locator('[data-action="go-profile"]').first().click();
+/*
+ * Profile is reached by the button in the corner on a phone, and by its own
+ * row in the rail on a laptop - where that corner button does not exist,
+ * because the row already says the same thing. Tests say "open Profile".
+ */
+const openProfileTab = async (page) => {
+  const corner = page.locator('[data-action="go-profile"]').first();
+  if (await corner.isVisible()) return corner.click();
+  return page.locator('.tab[data-value="profile"]').click();
+};
 
-module.exports = { freshEmail, signUp, storage, openProfileTab, PASSWORD };
+module.exports = {
+  freshEmail, signUp, storage, openProfileTab, PASSWORD,
+  typeAmount, clearAmount, amountShown,
+};

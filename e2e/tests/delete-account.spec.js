@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { signUp, storage, PASSWORD } = require("./helpers");
+const { signUp, storage, PASSWORD, openProfileTab } = require("./helpers");
 
 /*
  * The flow this suite exists for. A wrong password here used to clear the token
@@ -8,7 +8,7 @@ const { signUp, storage, PASSWORD } = require("./helpers");
  * it only appears when the real request meets the real error handler.
  */
 async function openDeleteSheet(page) {
-  await page.locator('[data-action="go-profile"]').first().click();
+  await openProfileTab(page);
   await page.locator('[data-action="open-delete-account"]').click();
   await expect(page.locator(".sheet-title")).toHaveText("Delete account");
 }
@@ -71,7 +71,7 @@ test("deleting one account leaves another signed-in account untouched", async ({
   const doomedCtx = await browser.newContext();
   const doomed = await doomedCtx.newPage();
   await signUp(doomed);
-  await doomed.locator('[data-action="go-profile"]').first().click();
+  await openProfileTab(doomed);
   await doomed.locator('[data-action="open-delete-account"]').click();
   await doomed.locator("#delete-password").fill(PASSWORD);
   await doomed.locator('[data-action="confirm-delete-account"]').click();

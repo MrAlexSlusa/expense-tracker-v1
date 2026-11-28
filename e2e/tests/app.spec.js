@@ -60,7 +60,7 @@ test("picking a period on Analytics leaves the other tabs alone", async ({ page 
   // Activity still shows its own, separate default. Its period lives in the
   // hero button rather than a pill - Activity has no second copy of the
   // control - and monthly reads as the month itself.
-  await page.locator('.tabbar [data-action="set-view"][data-value="activity"]').click();
+  await page.locator('.tab[data-value="activity"]').click();
   const month = new Date().toLocaleDateString("en-US", { month: "long" });
   await expect(page.locator(".hero-period-btn")).toContainText(month);
   await expect(page.locator('.pill[data-action="open-period"]')).toHaveCount(0);
